@@ -3,11 +3,11 @@ IMAGES = ["assets/chat.png", "assets/souris.png", None]
 LARGEUR_BOUTON = 150   # taille du bouton valider
 HAUTEUR_BOUTON = 40
 
-def taille_grille(defaut=5):
-    saisie = input("Entrez le nombre de couleurs (5 par défaut) : ")
-    if saisie == "":
-        return defaut
-    return int(saisie)
+#COORDONNEES DE L'ACCUEIL
+BTN_MOINS = (450, 175, 480, 205)
+BTN_PLUS = (550, 175, 580, 205)
+BTN_JOUER = (240, 380, 410, 430)
+BTN_QUITTER = (440, 380, 610, 430)
 
 def clic_selection(x, y, cases, x0, t):
     if x >= x0:
@@ -72,9 +72,133 @@ def retourner_cartes(grille, liste_couleurs, taille):
         y = ligne * taille
         fltk.rectangle(x, y, x + taille, y + taille, couleur="black", remplissage=liste_couleurs[couleur], epaisseur=2)
 
+def clic_dans(x, y, rect):
+    x1, y1, x2, y2 = rect
+    return x1 <= x <= x2 and y1 <= y <= y2
+
+def bouton_moins(nb_couleurs):
+    if nb_couleurs > 3:
+        return nb_couleurs - 1
+    return nb_couleurs
+
+def bouton_plus(nb_couleurs):
+    if nb_couleurs < 8:
+        return nb_couleurs + 1
+    return nb_couleurs
+
+def bouton_ajouter_joueur(joueurs):
+    if len(joueurs) < 3:
+        joueurs.append(f"Joueur {len(joueurs) + 1}")
+        return len(joueurs) - 1
+    return None
+
+def bouton_supprimer_joueur(joueurs, indice):
+    if len(joueurs) > 2:
+        joueurs.pop(indice)
+
+def bouton_jouer(joueurs):
+    noms = [j.strip() for j in joueurs]
+    if any(nom == "" for nom in noms):
+        return False, "Veuillez saisir un nom pour chaque joueur.", "red"
+    return True, "", "lightgrey"
+
+def bouton_quitter():
+    fltk.ferme_fenetre()
+    return None
+
+def saisir_nom(touche, joueurs, actif):
+    if touche == "BackSpace":
+        joueurs[actif] = joueurs[actif][:-1]
+    elif touche in ("Return", "Escape"):
+        return None
+    elif touche == "space" and len(joueurs[actif]) < 18:
+        joueurs[actif] += " "
+    elif len(touche) == 1 and len(joueurs[actif]) < 18:
+        joueurs[actif] += touche
+    return actif
+
+def afficher_interface_accueil(n, m, nb_couleurs, joueurs, actif):
+    fltk.efface_tout()
+    fltk.rectangle(0, 0, n, m, remplissage="white", epaisseur=0)
+    fltk.texte(n / 2, 65, "Chats et souris", couleur="black", ancrage="center", taille=30)
+    fltk.texte(n / 2, 110, "Nouvelle partie", couleur="darkgray", ancrage="center", taille=14)
+    fltk.texte(125, 190, "Nombre de couleurs", couleur="black", ancrage="w", taille=14)
+    fltk.rectangle(*BTN_MOINS, couleur="gray", remplissage="gray", epaisseur=1)
+    fltk.texte(465, 190, "-", couleur="white", ancrage="center", taille=16)
+    fltk.rectangle(490, 175, 540, 205, couleur="black", remplissage="black", epaisseur=1)
+    fltk.texte(515, 190, str(nb_couleurs), couleur="white", ancrage="center", taille=15)
+    fltk.rectangle(*BTN_PLUS, couleur="gray", remplissage="gray", epaisseur=1)
+    fltk.texte(565, 190, "+", couleur="white", ancrage="center", taille=16)
+    fltk.texte(125, 240, "Joueurs", couleur="white", ancrage="w", taille=14)
+    zones_champs = []
+    zones_suppr = []
+    for indice, nom in enumerate(joueurs):
+        y = 240 + indice * 40
+        fltk.texte(275, y, f"Joueur {indice + 1}", couleur="darkgray", ancrage="w", taille=12)
+        rect_champ = (365, y - 15, 665, y + 15)
+        fltk.rectangle(*rect_champ, couleur="gray", remplissage="black", epaisseur=1)
+        texte = nom + ("|" if actif == indice else "")
+        fltk.texte(375, y, texte, couleur="white", ancrage="w", taille=12)
+        zones_champs.append((indice, rect_champ))
+        if len(joueurs) > 2:
+            rect_suppr = (675, y - 10, 705, y + 10)
+            fltk.rectangle(*rect_suppr, couleur="gray", remplissage="black", epaisseur=1)
+            fltk.texte(690, y, "×", couleur="lightgray", ancrage="center", taille=12)
+            zones_suppr.append((indice, rect_suppr))
+    zone_ajout = None
+    if len(joueurs) < 3:
+        y_ajout = 240 + len(joueurs) * 40
+        fltk.texte(365, y_ajout, "+ Ajouter un joueur", couleur="blue", ancrage="w", taille=12)
+        zone_ajout = (365, y_ajout - 10, 535, y_ajout + 10)
+    fltk.rectangle(*BTN_JOUER, couleur="green", remplissage="green", epaisseur=1)
+    fltk.texte(325, 405, "Jouer", couleur="white", ancrage="center", taille=15)
+    fltk.rectangle(*BTN_QUITTER, couleur="lightgray", remplissage="darkgray", epaisseur=1)
+    fltk.texte(525, 405, "Quitter", couleur="white", ancrage="center", taille=15)
+    return zones_champs, zones_suppr, zone_ajout
+
+def afficher_accueil(n, m, nb_couleurs=5, joueurs=None):
+    if joueurs is None:
+        joueurs = ["Alice", "Bob"]
+    fltk.cree_fenetre(n, m)
+    fltk.__canevas.root.title("Chats et souris - Accueil")
+    actif = None
+    while True:
+        zones_champs, zones_suppr, zone_ajout = afficher_interface_accueil(n, m, nb_couleurs, joueurs, actif)
+        fltk.mise_a_jour()
+        ev = fltk.donne_ev()
+        type_e = fltk.type_ev(ev)
+        if type_e == "Quitte":
+            return bouton_quitter()
+        elif type_e == "ClicGauche":
+            x, y = fltk.abscisse(ev), fltk.ordonnee(ev)
+            actif = None
+            if clic_dans(x, y, BTN_MOINS):
+                nb_couleurs = bouton_moins(nb_couleurs)
+            elif clic_dans(x, y, BTN_PLUS):
+                nb_couleurs = bouton_plus(nb_couleurs)
+            elif zone_ajout and clic_dans(x, y, zone_ajout):
+                actif = bouton_ajouter_joueur(joueurs)
+            elif clic_dans(x, y, BTN_QUITTER):
+                return bouton_quitter()
+            elif clic_dans(x, y, BTN_JOUER):
+                valide, msg_bas, couleur_msg = bouton_jouer(joueurs)
+                if valide:
+                    fltk.ferme_fenetre()
+                    return (nb_couleurs, [j.strip() for j in joueurs])
+            else:
+                for indice, rect in zones_champs:
+                    if clic_dans(x, y, rect):
+                        actif = indice
+                        break
+                for indice, rect in zones_suppr:
+                    if clic_dans(x, y, rect):
+                        bouton_supprimer_joueur(joueurs, indice)
+                        break
+        elif type_e == "Touche" and actif is not None:
+            actif = saisir_nom(fltk.touche(ev), joueurs, actif)
+
 def fenetre(n, m, cases=5, taille = 75):
-    liste_couleurs = ["blue", "red", "green", "yellow", "orange"]
-    cases = taille_grille()
+    liste_couleurs = ["blue", "red", "green", "yellow", "orange", "purple", "cyan", "pink"]
     fltk.cree_fenetre(n, m)
     x0 = cases * taille+20
     t = 50
@@ -147,4 +271,7 @@ def fenetre(n, m, cases=5, taille = 75):
         fltk.mise_a_jour()
 
 if __name__ == "__main__":
-    fenetre(850, 500)
+    resultat = afficher_accueil(850, 500, nb_couleurs=5, joueurs=None)
+    if resultat is not None:
+        nb_couleurs, joueurs = resultat
+        fenetre(850, 500, cases=nb_couleurs)
