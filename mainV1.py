@@ -267,21 +267,21 @@ def fenetre(n, m, cases=5, taille=75, theme="Clair"):
                 if grille_complete(grille, cases):
                     valide = True
                     retourner_cartes(grille, liste_couleurs, taille)
-                    fltk.texte(n/2, 480, "Grille validée : les cartes sont face cachée", couleur="green", ancrage="center", tag="msg")
+                    fltk.texte(n/2, m - 25, "Grille validée : les cartes sont face cachée", couleur="green", ancrage="center", tag="msg")
                 else:
-                    fltk.texte(n/2, 480, f"Grille incomplète : {len(grille)} / {cases * cases} cartes posées", couleur="red", ancrage="center", tag="msg")
+                    fltk.texte(n/2, m - 25, f"Grille incomplète : {len(grille)} / {cases * cases} cartes posées", couleur="red", ancrage="center", tag="msg")
             else:
                 colonne = x // taille
                 ligne = y // taille
                 if 0 <= ligne < cases and 0 <= colonne < cases:
                     if selection is None:
-                        fltk.texte(n/2, 480, "Choisis d'abord une carte", couleur="red", ancrage="center", tag="msg")
+                        fltk.texte(n/2, m - 25, "Choisis d'abord une carte", couleur="red", ancrage="center", tag="msg")
                     elif (ligne, colonne) in grille:
-                        fltk.texte(n/2, 480, "Case déjà sélectionnée", couleur="red", ancrage="center", tag="msg")
+                        fltk.texte(n/2, m - 25, "Case déjà sélectionnée", couleur="red", ancrage="center", tag="msg")
                     else:
                         erreur = verifie_placement(grille, ligne, colonne, selection[0], selection[1], cases)
                         if erreur is not None:
-                            fltk.texte(n/2, 480, erreur, couleur="red", ancrage="center", tag="msg")
+                            fltk.texte(n/2, m - 25, erreur, couleur="red", ancrage="center", tag="msg")
                         else:
                             grille[(ligne, colonne)] = selection
                             x1 = colonne * taille
