@@ -6,6 +6,7 @@ THEMES = {
     "Clair":  {"fond": "white",   "texte": "black", "discret": "darkgray", "champ": "white",   "champ_texte": "black"},
     "Sombre": {"fond": "#1e1e1e", "texte": "white", "discret": "gray",     "champ": "black",   "champ_texte": "white"},
     "Bleu":   {"fond": "#dbe9ff", "texte": "#10243f", "discret": "#4a6a96", "champ": "white",  "champ_texte": "black"},
+    "Rose" : {"fond": "#ffd1dc", "texte": "#c2185b", "discret": "#e91e63", "champ": "white",  "champ_texte": "black"}
 }
 NOMS_THEMES = list(THEMES)
 
@@ -128,7 +129,7 @@ def afficher_interface_accueil(n, m, nb_couleurs, joueurs, actif, theme):
     th = THEMES[theme]
     fltk.efface_tout()
     fltk.rectangle(0, 0, n, m, remplissage=th["fond"], epaisseur=0)
-    fltk.texte(n / 2, 65, "Chats et souris", couleur=th["texte"], ancrage="center", taille=30)
+    fltk.texte(n / 2, 65, "Chats et souris", couleur=th["texte"], ancrage="center", taille=30, police="Segoe UI")
     fltk.texte(n / 2, 110, "Nouvelle partie", couleur=th["discret"], ancrage="center", taille=14)
 
     # --- section thèmes ---
