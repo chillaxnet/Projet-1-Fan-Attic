@@ -2,12 +2,19 @@ import fltk
 IMAGES = ["assets/chat.png", "assets/souris.png", None]
 LARGEUR_BOUTON = 150   # taille du bouton valider
 HAUTEUR_BOUTON = 40
+THEMES = {
+    "Clair":  {"fond": "white",   "texte": "black", "discret": "darkgray", "champ": "white",   "champ_texte": "black"},
+    "Sombre": {"fond": "#1e1e1e", "texte": "white", "discret": "gray",     "champ": "black",   "champ_texte": "white"},
+    "Bleu":   {"fond": "#dbe9ff", "texte": "#10243f", "discret": "#4a6a96", "champ": "white",  "champ_texte": "black"},
+}
+NOMS_THEMES = list(THEMES)
 
 #COORDONNEES DE L'ACCUEIL
 BTN_MOINS = (450, 175, 480, 205)
 BTN_PLUS = (550, 175, 580, 205)
 BTN_JOUER = (240, 380, 410, 430)
 BTN_QUITTER = (440, 380, 610, 430)
+BTN_THEMES = [(450 + i * 80, 125, 520 + i * 80, 155) for i in range(len(NOMS_THEMES))]
 
 def clic_selection(x, y, cases, x0, t):
     if x >= x0:
@@ -117,39 +124,57 @@ def saisir_nom(touche, joueurs, actif):
         joueurs[actif] += touche
     return actif
 
-def afficher_interface_accueil(n, m, nb_couleurs, joueurs, actif):
+def afficher_interface_accueil(n, m, nb_couleurs, joueurs, actif, theme):
+    th = THEMES[theme]
     fltk.efface_tout()
-    fltk.rectangle(0, 0, n, m, remplissage="white", epaisseur=0)
-    fltk.texte(n / 2, 65, "Chats et souris", couleur="black", ancrage="center", taille=30)
-    fltk.texte(n / 2, 110, "Nouvelle partie", couleur="darkgray", ancrage="center", taille=14)
-    fltk.texte(125, 190, "Nombre de couleurs", couleur="black", ancrage="w", taille=14)
+    fltk.rectangle(0, 0, n, m, remplissage=th["fond"], epaisseur=0)
+    fltk.texte(n / 2, 65, "Chats et souris", couleur=th["texte"], ancrage="center", taille=30)
+    fltk.texte(n / 2, 110, "Nouvelle partie", couleur=th["discret"], ancrage="center", taille=14)
+
+    # --- section thèmes ---
+    fltk.texte(125, 140, "Thème", couleur=th["texte"], ancrage="w", taille=14)
+    for nom_theme, rect in zip(NOMS_THEMES, BTN_THEMES):
+        x1, y1, x2, y2 = rect
+        epaisseur = 3 if nom_theme == theme else 1   # contour épais sur le thème actif
+        fltk.rectangle(x1, y1, x2, y2, couleur=th["texte"],
+                       remplissage=THEMES[nom_theme]["fond"], epaisseur=epaisseur)
+        fltk.texte((x1 + x2) / 2, (y1 + y2) / 2, nom_theme,
+                   couleur=THEMES[nom_theme]["texte"], ancrage="center", taille=11)
+
+    # --- nombre de couleurs ---
+    fltk.texte(125, 190, "Nombre de couleurs", couleur=th["texte"], ancrage="w", taille=14)
     fltk.rectangle(*BTN_MOINS, couleur="gray", remplissage="gray", epaisseur=1)
     fltk.texte(465, 190, "-", couleur="white", ancrage="center", taille=16)
     fltk.rectangle(490, 175, 540, 205, couleur="black", remplissage="black", epaisseur=1)
     fltk.texte(515, 190, str(nb_couleurs), couleur="white", ancrage="center", taille=15)
     fltk.rectangle(*BTN_PLUS, couleur="gray", remplissage="gray", epaisseur=1)
     fltk.texte(565, 190, "+", couleur="white", ancrage="center", taille=16)
-    fltk.texte(125, 240, "Joueurs", couleur="white", ancrage="w", taille=14)
+
+    # --- joueurs ---
+    fltk.texte(125, 240, "Joueurs", couleur=th["texte"], ancrage="w", taille=14)
     zones_champs = []
     zones_suppr = []
     for indice, nom in enumerate(joueurs):
         y = 240 + indice * 40
-        fltk.texte(275, y, f"Joueur {indice + 1}", couleur="darkgray", ancrage="w", taille=12)
+        fltk.texte(275, y, f"Joueur {indice + 1}", couleur=th["discret"], ancrage="w", taille=12)
         rect_champ = (365, y - 15, 665, y + 15)
-        fltk.rectangle(*rect_champ, couleur="gray", remplissage="black", epaisseur=1)
+        fltk.rectangle(*rect_champ, couleur="gray", remplissage=th["champ"], epaisseur=1)
         texte = nom + ("|" if actif == indice else "")
-        fltk.texte(375, y, texte, couleur="white", ancrage="w", taille=12)
+        fltk.texte(375, y, texte, couleur=th["champ_texte"], ancrage="w", taille=12)
         zones_champs.append((indice, rect_champ))
         if len(joueurs) > 2:
             rect_suppr = (675, y - 10, 705, y + 10)
             fltk.rectangle(*rect_suppr, couleur="gray", remplissage="black", epaisseur=1)
             fltk.texte(690, y, "×", couleur="lightgray", ancrage="center", taille=12)
             zones_suppr.append((indice, rect_suppr))
+
     zone_ajout = None
     if len(joueurs) < 3:
         y_ajout = 240 + len(joueurs) * 40
         fltk.texte(365, y_ajout, "+ Ajouter un joueur", couleur="blue", ancrage="w", taille=12)
         zone_ajout = (365, y_ajout - 10, 535, y_ajout + 10)
+
+    # --- boutons du bas ---
     fltk.rectangle(*BTN_JOUER, couleur="green", remplissage="green", epaisseur=1)
     fltk.texte(325, 405, "Jouer", couleur="white", ancrage="center", taille=15)
     fltk.rectangle(*BTN_QUITTER, couleur="lightgray", remplissage="darkgray", epaisseur=1)
@@ -162,8 +187,9 @@ def afficher_accueil(n, m, nb_couleurs=5, joueurs=None):
     fltk.cree_fenetre(n, m)
     fltk.__canevas.root.title("Chats et souris - Accueil")
     actif = None
+    theme = "Clair"
     while True:
-        zones_champs, zones_suppr, zone_ajout = afficher_interface_accueil(n, m, nb_couleurs, joueurs, actif)
+        zones_champs, zones_suppr, zone_ajout = afficher_interface_accueil(n, m, nb_couleurs, joueurs, actif, theme)
         fltk.mise_a_jour()
         ev = fltk.donne_ev()
         type_e = fltk.type_ev(ev)
@@ -171,6 +197,9 @@ def afficher_accueil(n, m, nb_couleurs=5, joueurs=None):
             return bouton_quitter()
         elif type_e == "ClicGauche":
             x, y = fltk.abscisse(ev), fltk.ordonnee(ev)
+            for nom_theme, rect in zip(NOMS_THEMES, BTN_THEMES):
+                if clic_dans(x, y, rect):
+                    theme = nom_theme
             actif = None
             if clic_dans(x, y, BTN_MOINS):
                 nb_couleurs = bouton_moins(nb_couleurs)
@@ -184,7 +213,7 @@ def afficher_accueil(n, m, nb_couleurs=5, joueurs=None):
                 valide, msg_bas, couleur_msg = bouton_jouer(joueurs)
                 if valide:
                     fltk.ferme_fenetre()
-                    return (nb_couleurs, [j.strip() for j in joueurs])
+                    return (nb_couleurs, [j.strip() for j in joueurs], theme)
             else:
                 for indice, rect in zones_champs:
                     if clic_dans(x, y, rect):
@@ -196,11 +225,14 @@ def afficher_accueil(n, m, nb_couleurs=5, joueurs=None):
                         break
         elif type_e == "Touche" and actif is not None:
             actif = saisir_nom(fltk.touche(ev), joueurs, actif)
+            
 
-def fenetre(n, m, cases=5, taille = 75):
+def fenetre(n, m, cases=5, taille=75, theme="Clair"):
+    th = THEMES[theme]
     liste_couleurs = ["blue", "red", "green", "yellow", "orange", "purple", "cyan", "pink"]
     fltk.cree_fenetre(n, m)
-    x0 = cases * taille+20
+    fltk.rectangle(0, 0, n, m, remplissage=th["fond"], epaisseur=0)   # <- fond, à dessiner EN PREMIER
+    x0 = cases * taille + 20
     t = 50
     dessiner_zone(cases, liste_couleurs, x0, t)
     bx = x0                 # le bouton Valider est placé sous la zone de sélection
@@ -273,5 +305,5 @@ def fenetre(n, m, cases=5, taille = 75):
 if __name__ == "__main__":
     resultat = afficher_accueil(850, 500, nb_couleurs=5, joueurs=None)
     if resultat is not None:
-        nb_couleurs, joueurs = resultat
-        fenetre(850, 500, cases=nb_couleurs)
+        nb_couleurs, joueurs, theme = resultat
+        fenetre(850, 500, cases=nb_couleurs, theme=theme)
