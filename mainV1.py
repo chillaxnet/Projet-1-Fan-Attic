@@ -230,9 +230,11 @@ def afficher_accueil(n, m, nb_couleurs=5, joueurs=None):
 def fenetre(n, m, cases=5, taille=75, theme="Clair"):
     th = THEMES[theme]
     liste_couleurs = ["blue", "red", "green", "yellow", "orange", "purple", "cyan", "pink"]
+    x0 = cases * taille + 20
+    n = x0 + 3 * taille + 20
+    m = max(cases * taille, cases * taille + 20 + HAUTEUR_BOUTON) + 50
     fltk.cree_fenetre(n, m)
     fltk.rectangle(0, 0, n, m, remplissage=th["fond"], epaisseur=0)   # <- fond, à dessiner EN PREMIER
-    x0 = cases * taille + 20
     t = 50
     dessiner_zone(cases, liste_couleurs, x0, t)
     bx = x0                 # le bouton Valider est placé sous la zone de sélection
