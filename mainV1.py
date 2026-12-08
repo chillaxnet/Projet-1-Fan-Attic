@@ -1,7 +1,12 @@
 import fltk
+import random
 IMAGES = ["assets/chat.png", "assets/souris.png", None]
 LARGEUR_BOUTON = 150   # taille du bouton valider
 HAUTEUR_BOUTON = 40
+VIES_DEPART = 3        # nombre de vies de l'équipe au début de chaque défi
+CHAT, SOURIS, VIDE = 0, 1, 2
+NOMS_TYPES = ["chat", "souris", "vide"]
+COULEURS = ["blue", "red", "green", "yellow", "orange", "purple", "cyan", "pink"]
 THEMES = {
     "Clair":  {"fond": "white",   "texte": "black", "discret": "darkgray", "champ": "white",   "champ_texte": "black"},
     "Sombre": {"fond": "#1e1e1e", "texte": "white", "discret": "gray",     "champ": "black",   "champ_texte": "white"},
@@ -73,12 +78,24 @@ def dessiner_bouton(x, y, actif):
 def clic_bouton(x, y, bx, by):
     return bx <= x <= bx + LARGEUR_BOUTON and by <= y <= by + HAUTEUR_BOUTON
 
-def retourner_cartes(grille, liste_couleurs, taille):
-    fltk.efface_tout()   # on retire la zone de sélection, le bouton et les images
-    for (ligne, colonne), (couleur, type_carte) in grille.items():
-        x = colonne * taille
-        y = ligne * taille
-        fltk.rectangle(x, y, x + taille, y + taille, couleur="black", remplissage=liste_couleurs[couleur], epaisseur=2)
+# Dessine une carte : face cachée = seulement la couleur,
+# face retournée = un carré blanc avec le chat, la souris ou "vide"
+def dessiner_carte(ligne, colonne, carte, retournee, taille):
+    couleur, type_carte = carte
+    x = colonne * taille
+    y = ligne * taille
+    fltk.rectangle(x, y, x + taille, y + taille, couleur="black", remplissage=COULEURS[couleur], epaisseur=2)
+    if retournee:
+        fltk.rectangle(x + 8, y + 8, x + taille - 8, y + taille - 8, couleur="black", remplissage="white")
+        if IMAGES[type_carte] is not None:
+            fltk.image(x + taille/2, y + taille/2, IMAGES[type_carte], largeur=taille-20, hauteur=taille-20, ancrage="center")
+        else:
+            fltk.texte(x + taille/2, y + taille/2, "vide", couleur="gray", ancrage="center", taille=11)
+
+# Dessine toute la grille : les cartes de "retournees" sont face visible, les autres face cachée
+def retourner_cartes(grille, retournees, taille):
+    for (ligne, colonne), carte in grille.items():
+        dessiner_carte(ligne, colonne, carte, (ligne, colonne) in retournees, taille)
 
 def clic_dans(x, y, rect):
     x1, y1, x2, y2 = rect
@@ -182,13 +199,12 @@ def afficher_interface_accueil(n, m, nb_couleurs, joueurs, actif, theme):
     fltk.texte(525, 405, "Quitter", couleur="white", ancrage="center", taille=15)
     return zones_champs, zones_suppr, zone_ajout
 
-def afficher_accueil(n, m, nb_couleurs=5, joueurs=None):
+def afficher_accueil(n, m, nb_couleurs=5, joueurs=None, theme="Clair"):
     if joueurs is None:
         joueurs = ["Alice", "Bob"]
     fltk.cree_fenetre(n, m)
     fltk.__canevas.root.title("Chats et souris - Accueil")
     actif = None
-    theme = "Clair"
     while True:
         zones_champs, zones_suppr, zone_ajout = afficher_interface_accueil(n, m, nb_couleurs, joueurs, actif, theme)
         fltk.mise_a_jour()
@@ -228,9 +244,9 @@ def afficher_accueil(n, m, nb_couleurs=5, joueurs=None):
             actif = saisir_nom(fltk.touche(ev), joueurs, actif)
             
 
-def fenetre(n, m, cases=5, taille=75, theme="Clair"):
+def fenetre(n, m, cases=5, taille=75, theme="Clair", createur=""):
     th = THEMES[theme]
-    liste_couleurs = ["blue", "red", "green", "yellow", "orange", "purple", "cyan", "pink"]
+    liste_couleurs = COULEURS
     x0 = cases * taille + 20
     n = x0 + 3 * taille + 20
     m = max(cases * taille, cases * taille + 20 + HAUTEUR_BOUTON) + 50
@@ -241,8 +257,7 @@ def fenetre(n, m, cases=5, taille=75, theme="Clair"):
     bx = x0                 # le bouton Valider est placé sous la zone de sélection
     by = cases * t + 20
     dessiner_bouton(bx, by, False)
-    valide = False          # devient True une fois la grille validée
-    fltk.__canevas.root.title("Chats et souris – Éditeur de plateau")
+    fltk.__canevas.root.title(f"Chats et souris – {createur} crée la grille")
     grille = {}
     for i in range(cases):
         for j in range(cases):
@@ -253,8 +268,9 @@ def fenetre(n, m, cases=5, taille=75, theme="Clair"):
     while True:
         ev = fltk.donne_ev()
         if fltk.type_ev(ev) == 'Quitte':
-            break
-        elif fltk.type_ev(ev) == 'ClicGauche' and not valide:
+            fltk.ferme_fenetre()
+            return None
+        elif fltk.type_ev(ev) == 'ClicGauche':
             fltk.efface("msg")
             x = fltk.abscisse(ev)
             y = fltk.ordonnee(ev)
@@ -266,9 +282,8 @@ def fenetre(n, m, cases=5, taille=75, theme="Clair"):
                 fltk.rectangle(x0 + k*t, i*t, x0 + k*t + t, i*t + t,couleur="black", epaisseur=4, tag="surbrillance")
             elif clic_bouton(x, y, bx, by):
                 if grille_complete(grille, cases):
-                    valide = True
-                    retourner_cartes(grille, liste_couleurs, taille)
-                    fltk.texte(n/2, m - 25, "Grille validée : les cartes sont face cachée", couleur="green", ancrage="center", tag="msg")
+                    fltk.ferme_fenetre()
+                    return grille       # la grille est prête : on passe au défi
                 else:
                     fltk.texte(n/2, m - 25, f"Grille incomplète : {len(grille)} / {cases * cases} cartes posées", couleur="red", ancrage="center", tag="msg")
             else:
@@ -291,7 +306,7 @@ def fenetre(n, m, cases=5, taille=75, theme="Clair"):
                             if IMAGES[selection[1]] is not None:
                                 fltk.image(x1 + taille/2, y1 + taille/2, IMAGES[selection[1]], largeur=taille-10, hauteur=taille-10, ancrage="center")
                             dessiner_bouton(bx, by, grille_complete(grille, cases))
-        elif fltk.type_ev(ev) == 'ClicDroit' and not valide:
+        elif fltk.type_ev(ev) == 'ClicDroit':
             fltk.efface("msg")
             x = fltk.abscisse(ev)
             y = fltk.ordonnee(ev)
@@ -305,8 +320,213 @@ def fenetre(n, m, cases=5, taille=75, theme="Clair"):
                 dessiner_bouton(bx, by, False)   # une case est libre : la grille n'est plus complète
         fltk.mise_a_jour()
 
+# Dessine un bouton rectangulaire avec un texte centré
+def dessiner_bouton_texte(rect, texte, fond, tag=""):
+    x1, y1, x2, y2 = rect
+    fltk.rectangle(x1, y1, x2, y2, couleur="black", remplissage=fond, epaisseur=2, tag=tag)
+    fltk.texte((x1 + x2) / 2, (y1 + y2) / 2, texte, couleur="white", ancrage="center", taille=15, tag=tag)
+
+# Écran de transition entre deux phases : un titre, quelques lignes et un bouton.
+# Renvoie True si on clique sur le bouton, False si on ferme la fenêtre.
+def ecran_message(titre, lignes, texte_bouton, theme):
+    th = THEMES[theme]
+    n, m = 850, 500
+    fltk.cree_fenetre(n, m)
+    fltk.__canevas.root.title("Chats et souris")
+    fltk.rectangle(0, 0, n, m, remplissage=th["fond"], epaisseur=0)
+    fltk.texte(n / 2, 80, titre, couleur=th["texte"], ancrage="center", taille=26)
+    for k, ligne in enumerate(lignes):
+        fltk.texte(n / 2, 150 + k * 32, ligne, couleur=th["texte"], ancrage="center", taille=14)
+    bouton = (n / 2 - 110, 400, n / 2 + 110, 450)
+    dessiner_bouton_texte(bouton, texte_bouton, "green")
+    while True:
+        ev = fltk.donne_ev()
+        if fltk.type_ev(ev) == 'Quitte':
+            fltk.ferme_fenetre()
+            return False
+        elif fltk.type_ev(ev) == 'ClicGauche' and clic_dans(fltk.abscisse(ev), fltk.ordonnee(ev), bouton):
+            fltk.ferme_fenetre()
+            return True
+        fltk.mise_a_jour()
+
+# Les 3 boutons d'annonce (Chat, Souris, Vide), placés à droite de la grille
+def zones_annonce(x0):
+    return [(x0, 140 + k * 50, x0 + 150, 180 + k * 50) for k in range(3)]
+
+# Compte les chats et les souris déjà retournés
+def compter_trouves(grille, retournees):
+    trouves = 0
+    for position in retournees:
+        if grille[position][1] != VIDE:
+            trouves += 1
+    return trouves
+
+# Panneau de droite pendant le défi : équipe, vies, cartes trouvées et boutons
+def dessiner_panneau(createur, equipe, vies, trouves, total, x0, fin, theme):
+    th = THEMES[theme]
+    fltk.efface("panneau")
+    fltk.texte(x0, 15, f"Défi de {createur}", couleur=th["texte"], ancrage="nw", taille=14, tag="panneau")
+    fltk.texte(x0, 42, "Équipe : " + ", ".join(equipe), couleur=th["discret"], ancrage="nw", taille=11, tag="panneau")
+    fltk.texte(x0, 70, "Vies :", couleur=th["texte"], ancrage="nw", taille=12, tag="panneau")
+    for k in range(VIES_DEPART):
+        remplissage = "red" if k < vies else "lightgrey"   # cœur plein ou vide
+        fltk.cercle(x0 + 70 + k * 22, 80, 8, couleur="black", remplissage=remplissage, tag="panneau")
+    fltk.texte(x0, 100, f"Trouvés : {trouves} / {total}", couleur=th["texte"], ancrage="nw", taille=12, tag="panneau")
+    boutons = zones_annonce(x0)
+    if fin:
+        dessiner_bouton_texte(boutons[0], "Continuer", "green", tag="panneau")
+    else:
+        for k in range(3):
+            dessiner_bouton_texte(boutons[k], NOMS_TYPES[k].capitalize(), "#4a6a96", tag="panneau")
+        fltk.texte(x0, 300, "1. clique sur une carte", couleur=th["discret"], ancrage="nw", taille=10, tag="panneau")
+        fltk.texte(x0, 318, "2. annonce ce qu'elle cache", couleur=th["discret"], ancrage="nw", taille=10, tag="panneau")
+
+# Phase de défi : l'équipe retourne les cartes en annonçant ce qu'elles cachent.
+# Renvoie (gagne, vies_restantes), ou None si on ferme la fenêtre.
+def jouer_defi(grille, cases, createur, equipe, theme):
+    th = THEMES[theme]
+    taille = 75
+    x0 = cases * taille + 20
+    n = x0 + 3 * taille + 20
+    m = max(cases * taille, 340) + 60
+    fltk.cree_fenetre(n, m)
+    fltk.__canevas.root.title(f"Chats et souris – Défi de {createur}")
+    fltk.rectangle(0, 0, n, m, remplissage=th["fond"], epaisseur=0)
+
+    # le créateur dévoile un chat et une souris (ici tirés au hasard)
+    chats = [pos for pos, carte in grille.items() if carte[1] == CHAT]
+    souris = [pos for pos, carte in grille.items() if carte[1] == SOURIS]
+    retournees = {random.choice(chats), random.choice(souris)}
+
+    total = 2 * cases          # un chat et une souris par couleur
+    vies = VIES_DEPART
+    choisie = None             # carte cliquée, en attente d'une annonce
+    fin = False
+    gagne = False
+    retourner_cartes(grille, retournees, taille)
+    dessiner_panneau(createur, equipe, vies, compter_trouves(grille, retournees), total, x0, fin, theme)
+    fltk.texte(n / 2, m - 25, "Un chat et une souris ont été dévoilés", couleur=th["texte"], ancrage="center", taille=13, tag="msg")
+
+    while True:
+        ev = fltk.donne_ev()
+        if fltk.type_ev(ev) == 'Quitte':
+            fltk.ferme_fenetre()
+            return None
+        elif fltk.type_ev(ev) == 'ClicGauche':
+            x = fltk.abscisse(ev)
+            y = fltk.ordonnee(ev)
+            boutons = zones_annonce(x0)
+            if fin:
+                if clic_dans(x, y, boutons[0]):      # bouton Continuer
+                    fltk.ferme_fenetre()
+                    return gagne, vies
+            else:
+                fltk.efface("msg")
+                colonne = x // taille
+                ligne = y // taille
+                if 0 <= ligne < cases and 0 <= colonne < cases:
+                    # 1re étape : choisir une carte
+                    if (ligne, colonne) in retournees:
+                        fltk.texte(n / 2, m - 25, "Cette carte est déjà retournée", couleur="red", ancrage="center", taille=13, tag="msg")
+                    else:
+                        choisie = (ligne, colonne)
+                        fltk.efface("choix")
+                        fltk.rectangle(colonne * taille + 3, ligne * taille + 3, colonne * taille + taille - 3, ligne * taille + taille - 3, couleur="black", epaisseur=6, tag="choix")
+                else:
+                    # 2e étape : annoncer chat, souris ou vide
+                    for annonce in range(3):
+                        if clic_dans(x, y, boutons[annonce]):
+                            if choisie is None:
+                                fltk.texte(n / 2, m - 25, "Choisis d'abord une carte", couleur="red", ancrage="center", taille=13, tag="msg")
+                            else:
+                                vrai_type = grille[choisie][1]
+                                retournees.add(choisie)
+                                fltk.efface("choix")
+                                dessiner_carte(choisie[0], choisie[1], grille[choisie], True, taille)
+                                if annonce == vrai_type:
+                                    fltk.texte(n / 2, m - 25, "Bien vu !", couleur="green", ancrage="center", taille=13, tag="msg")
+                                else:
+                                    vies -= 1
+                                    fltk.texte(n / 2, m - 25, f"Raté, c'était : {NOMS_TYPES[vrai_type]}. Une vie en moins !", couleur="red", ancrage="center", taille=13, tag="msg")
+                                choisie = None
+                                trouves = compter_trouves(grille, retournees)
+                                if trouves == total:          # tout est trouvé : gagné
+                                    fin = True
+                                    gagne = True
+                                elif vies == 0:               # plus de vies : perdu
+                                    fin = True
+                                if fin:
+                                    retourner_cartes(grille, set(grille), taille)   # on dévoile tout
+                                    fltk.efface("msg")
+                                    if gagne:
+                                        fltk.texte(n / 2, m - 25, "Défi gagné !", couleur="green", ancrage="center", taille=18, tag="msg")
+                                    else:
+                                        fltk.texte(n / 2, m - 25, "Défi perdu !", couleur="red", ancrage="center", taille=18, tag="msg")
+                                dessiner_panneau(createur, equipe, vies, trouves, total, x0, fin, theme)
+                            break
+        fltk.mise_a_jour()
+
+# Lignes de texte avec le score de chaque joueur
+def lignes_scores(joueurs, scores):
+    return [f"{joueurs[k]} : {scores[k]} point(s)" for k in range(len(joueurs))]
+
+# Une partie complète : chaque joueur crée une grille à son tour, les autres relèvent le défi.
+# Renvoie True pour revenir à l'accueil, None si on a fermé une fenêtre.
+def partie(nb_couleurs, joueurs, theme):
+    scores = [0] * len(joueurs)
+    for i in range(len(joueurs)):
+        createur = joueurs[i]
+        equipe = [joueurs[k] for k in range(len(joueurs)) if k != i]
+
+        # phase 1 : le créateur construit sa grille en cachette
+        if not ecran_message(f"Manche {i + 1} / {len(joueurs)}", [f"Au tour de {createur} de créer la grille.", "Les autres joueurs ne regardent pas l'écran !"], "Commencer", theme):
+            return None
+        grille = fenetre(850, 500, cases=nb_couleurs, theme=theme, createur=createur)
+        if grille is None:
+            return None
+
+        # phase 2 : l'équipe relève le défi
+        if not ecran_message("Grille prête !", [f"{createur} a caché ses chats et ses souris.", "Équipe : " + ", ".join(equipe), f"Vous avez {VIES_DEPART} vies pour tout trouver."], "Relever le défi", theme):
+            return None
+        resultat = jouer_defi(grille, nb_couleurs, createur, equipe, theme)
+        if resultat is None:
+            return None
+        gagne, vies = resultat
+
+        # scores selon les règles du jeu
+        if gagne:
+            for k in range(len(joueurs)):
+                if k != i:
+                    scores[k] += vies
+            titre = "Défi réussi !"
+            lignes = ["L'équipe a trouvé tous les chats et toutes les souris.", f"Chaque joueur de l'équipe gagne {vies} point(s)."]
+        else:
+            points = VIES_DEPART * len(equipe)
+            scores[i] += points
+            titre = "Défi perdu !"
+            lignes = ["L'équipe n'a plus de vies.", f"{createur} gagne {points} points."]
+        if not ecran_message(titre, lignes + [""] + lignes_scores(joueurs, scores), "Continuer", theme):
+            return None
+
+    # fin de la partie : on affiche le gagnant puis on revient à l'accueil
+    meilleur = max(scores)
+    gagnants = [joueurs[k] for k in range(len(joueurs)) if scores[k] == meilleur]
+    if len(gagnants) == 1:
+        phrase = f"Bravo {gagnants[0]}, tu as gagné !"
+    else:
+        phrase = "Égalité entre " + " et ".join(gagnants) + " !"
+    if not ecran_message("Fin de la partie", lignes_scores(joueurs, scores) + ["", phrase], "Retour à l'accueil", theme):
+        return None
+    return True
+
 if __name__ == "__main__":
-    resultat = afficher_accueil(850, 500, nb_couleurs=5, joueurs=None)
-    if resultat is not None:
+    nb_couleurs = 5
+    joueurs = None
+    theme = "Clair"
+    while True:
+        resultat = afficher_accueil(850, 500, nb_couleurs=nb_couleurs, joueurs=joueurs, theme=theme)
+        if resultat is None:            # on a cliqué sur Quitter
+            break
         nb_couleurs, joueurs, theme = resultat
-        fenetre(850, 500, cases=nb_couleurs, theme=theme)
+        if partie(nb_couleurs, joueurs, theme) is None:
+            break                       # une fenêtre a été fermée pendant la partie
