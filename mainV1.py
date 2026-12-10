@@ -1,6 +1,8 @@
 import fltk
 import random
 IMAGES = ["assets/chat.png", "assets/souris.png", None]
+LETTRES = ["C", "S", "V"]
+MODE = "images"        # "images" = mode normal, "lettres" = mode accessible (changeable à l'accueil)
 LARGEUR_BOUTON = 150   # taille du bouton valider
 HAUTEUR_BOUTON = 40
 VIES_DEPART = 3        # nombre de vies par défaut, modifiable à l'accueil
@@ -17,6 +19,7 @@ THEMES = {
 }
 NOMS_THEMES = list(THEMES)
 
+
 #COORDONNEES DE L'ACCUEIL
 BTN_MOINS = (450, 170, 480, 200)
 BTN_PLUS = (550, 170, 580, 200)
@@ -26,6 +29,17 @@ BTN_JOUER = (240, 400, 410, 450)
 BTN_QUITTER = (440, 400, 610, 450)
 Y_JOUEURS = 275        # ordonnée du premier champ "Joueur 1"
 BTN_THEMES = [(450 + i * 80, 125, 520 + i * 80, 155) for i in range(len(NOMS_THEMES))]
+
+# Choix du mode d'affichage (normal = images, accessible = lettres)
+BTN_MODES = [(600, 15, 700, 45), (710, 15, 810, 45)]
+NOMS_MODES = ["Normal", "Accessible"]
+MODES = ["images", "lettres"]
+
+def dessiner_symbole(cx, cy, k, taille):
+    if MODE == "lettres":
+        fltk.texte(cx, cy, LETTRES[k], couleur="black", ancrage="center", taille=int(taille / 2))
+    elif IMAGES[k] is not None:
+        fltk.image(cx, cy, IMAGES[k], largeur=taille-10, hauteur=taille-10, ancrage="center")
 
 def clic_selection(x, y, cases, x0, t):
     if x >= x0:
@@ -41,10 +55,7 @@ def dessiner_zone(cases, liste_couleurs, x0, t):
             x = x0 + k*t
             y = i * t
             fltk.rectangle(x, y, x+t, y+t, couleur="black", remplissage=liste_couleurs[i])
-            if IMAGES[k] is not None:
-                fltk.image(x + t/2, y + t/2, IMAGES[k], largeur=t-10, hauteur=t-10, ancrage="center")
-            else:
-                fltk.texte(x + t/2, y + t/2, " ", couleur="black", ancrage="center")
+            dessiner_symbole(x + t/2, y + t/2, k, t)
 
 def verifie_placement(grille, ligne, colonne, couleur, type_carte, cases):
     if type_carte < 2:
@@ -92,7 +103,9 @@ def dessiner_carte(ligne, colonne, carte, retournee, taille):
     fltk.rectangle(x, y, x + taille, y + taille, couleur="black", remplissage=COULEURS[couleur], epaisseur=2)
     if retournee:
         fltk.rectangle(x + 8, y + 8, x + taille - 8, y + taille - 8, couleur="black", remplissage="white")
-        if IMAGES[type_carte] is not None:
+        if MODE == "lettres":
+            dessiner_symbole(x + taille/2, y + taille/2, type_carte, taille)
+        elif IMAGES[type_carte] is not None:
             fltk.image(x + taille/2, y + taille/2, IMAGES[type_carte], largeur=taille-20, hauteur=taille-20, ancrage="center")
         else:
             fltk.texte(x + taille/2, y + taille/2, "vide", couleur="gray", ancrage="center", taille=11)
@@ -153,6 +166,14 @@ def afficher_interface_accueil(n, m, nb_couleurs, nb_vies, joueurs, actif, theme
     fltk.rectangle(0, 0, n, m, remplissage=th["fond"], epaisseur=0)
     fltk.texte(n / 2, 65, "Chats et souris", couleur=th["texte"], ancrage="center", taille=30, police="Segoe UI")
     fltk.texte(n / 2, 110, "Nouvelle partie", couleur=th["discret"], ancrage="center", taille=14)
+
+    # --- mode d'affichage ---
+    fltk.texte(480, 30, "Affichage", couleur=th["texte"], ancrage="w", taille=12)
+    for nom_mode, mode, rect in zip(NOMS_MODES, MODES, BTN_MODES):
+        x1, y1, x2, y2 = rect
+        epaisseur = 3 if mode == MODE else 1     # contour épais sur le mode actif
+        fltk.rectangle(x1, y1, x2, y2, couleur=th["texte"], remplissage=th["champ"], epaisseur=epaisseur)
+        fltk.texte((x1 + x2) / 2, (y1 + y2) / 2, nom_mode, couleur=th["champ_texte"], ancrage="center", taille=11)
 
     # --- section thèmes ---
     fltk.texte(125, 140, "Thème", couleur=th["texte"], ancrage="w", taille=14)
@@ -218,6 +239,7 @@ def afficher_interface_accueil(n, m, nb_couleurs, nb_vies, joueurs, actif, theme
     return zones_champs, zones_suppr, zone_ajout
 
 def afficher_accueil(n, m, nb_couleurs=5, joueurs=None, theme="Clair", nb_vies=VIES_DEPART):
+    global MODE
     if joueurs is None:
         joueurs = ["Alice", "Bob"]
     fltk.cree_fenetre(n, m)
@@ -236,6 +258,9 @@ def afficher_accueil(n, m, nb_couleurs=5, joueurs=None, theme="Clair", nb_vies=V
             for nom_theme, rect in zip(NOMS_THEMES, BTN_THEMES):
                 if clic_dans(x, y, rect):
                     theme = nom_theme
+            for mode, rect in zip(MODES, BTN_MODES):
+                if clic_dans(x, y, rect):
+                    MODE = mode
             actif = None
             message = ""
             if clic_dans(x, y, BTN_MOINS):
@@ -328,8 +353,7 @@ def fenetre(n, m, cases=5, taille=75, theme="Clair", createur=""):
                             x1 = colonne * taille
                             y1 = ligne * taille
                             fltk.rectangle(x1, y1, x1 + taille, y1 + taille, couleur="black", remplissage=liste_couleurs[selection[0]])
-                            if IMAGES[selection[1]] is not None:
-                                fltk.image(x1 + taille/2, y1 + taille/2, IMAGES[selection[1]], largeur=taille-10, hauteur=taille-10, ancrage="center")
+                            dessiner_symbole(x1 + taille/2, y1 + taille/2, selection[1], taille)
                             dessiner_bouton(bx, by, grille_complete(grille, cases))
         elif fltk.type_ev(ev) == 'ClicDroit':
             fltk.efface("msg")
