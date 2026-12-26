@@ -7,6 +7,7 @@ LARGEUR_BOUTON = 150   # taille du bouton valider
 HAUTEUR_BOUTON = 40
 VIES_DEPART = 3        # nombre de vies par défaut, modifiable à l'accueil
 VIES_MAX = 6
+DEMANDE_RETOUR = False
 COULEURS_JETONS = ["green", "grey", "white"]   # vert = souris ?, gris = chat ?, blanc = vide ?
 CHAT, SOURIS, VIDE = 0, 1, 2
 NOMS_TYPES = ["chat", "souris", "vide"]
@@ -148,6 +149,7 @@ def bouton_jouer(joueurs):
 def bouton_quitter():
     fltk.ferme_fenetre()
     return None
+
 
 def saisir_nom(touche, joueurs, actif):
     if touche == "BackSpace":
@@ -292,9 +294,10 @@ def afficher_accueil(n, m, nb_couleurs=5, joueurs=None, theme="Clair", nb_vies=V
                         break
         elif type_e == "Touche" and actif is not None:
             actif = saisir_nom(fltk.touche(ev), joueurs, actif)
-            
+
 
 def fenetre(n, m, cases=5, taille=75, theme="Clair", createur=""):
+    global DEMANDE_RETOUR
     th = THEMES[theme]
     liste_couleurs = COULEURS
     x0 = cases * taille + 20
@@ -307,6 +310,7 @@ def fenetre(n, m, cases=5, taille=75, theme="Clair", createur=""):
     bx = x0                 # le bouton Valider est placé sous la zone de sélection
     by = cases * t + 20
     dessiner_bouton(bx, by, False)
+    dessiner_bouton_texte((bx, by + 55, bx + 150, by + 95), "Retour", "darkgray")
     fltk.__canevas.root.title(f"Chats et souris – {createur} crée la grille")
     grille = {}
     for i in range(cases):
@@ -324,6 +328,10 @@ def fenetre(n, m, cases=5, taille=75, theme="Clair", createur=""):
             fltk.efface("msg")
             x = fltk.abscisse(ev)
             y = fltk.ordonnee(ev)
+            if clic_dans(x, y, (bx, by + 55, bx + 150, by + 95)):
+                fltk.ferme_fenetre()
+                DEMANDE_RETOUR = True
+                return None
             choix = clic_selection(x, y, cases, x0, t)
             if choix is not None:
                 selection = choix
@@ -335,19 +343,19 @@ def fenetre(n, m, cases=5, taille=75, theme="Clair", createur=""):
                     fltk.ferme_fenetre()
                     return grille       # la grille est prête : on passe au défi
                 else:
-                    fltk.texte(n/2, m - 25, f"Grille incomplète : {len(grille)} / {cases * cases} cartes posées", couleur="red", ancrage="center", tag="msg")
+                    fltk.texte(n/2, m - 25, f"Grille incomplète : {len(grille)} / {cases * cases} cartes posées", couleur="red", ancrage="center", taille=12, tag="msg")
             else:
                 colonne = x // taille
                 ligne = y // taille
                 if 0 <= ligne < cases and 0 <= colonne < cases:
                     if selection is None:
-                        fltk.texte(n/2, m - 25, "Choisis d'abord une carte", couleur="red", ancrage="center", tag="msg")
+                        fltk.texte(n/2, m - 25, "Choisis d'abord une carte", couleur="red", ancrage="center", taille=12, tag="msg")
                     elif (ligne, colonne) in grille:
-                        fltk.texte(n/2, m - 25, "Case déjà sélectionnée", couleur="red", ancrage="center", tag="msg")
+                        fltk.texte(n/2, m - 25, "Case déjà sélectionnée", couleur="red", ancrage="center", taille=12, tag="msg")
                     else:
                         erreur = verifie_placement(grille, ligne, colonne, selection[0], selection[1], cases)
                         if erreur is not None:
-                            fltk.texte(n/2, m - 25, erreur, couleur="red", ancrage="center", tag="msg")
+                            fltk.texte(n/2, m - 25, erreur, couleur="red", ancrage="center", taille=12, tag="msg")
                         else:
                             grille[(ligne, colonne)] = selection
                             x1 = colonne * taille
@@ -378,24 +386,34 @@ def dessiner_bouton_texte(rect, texte, fond, tag=""):
 # Écran de transition entre deux phases : un titre, quelques lignes et un bouton.
 # Renvoie True si on clique sur le bouton, False si on ferme la fenêtre.
 def ecran_message(titre, lignes, texte_bouton, theme):
+    global DEMANDE_RETOUR
     th = THEMES[theme]
     n, m = 850, 500
     fltk.cree_fenetre(n, m)
     fltk.__canevas.root.title("Chats et souris")
     fltk.rectangle(0, 0, n, m, remplissage=th["fond"], epaisseur=0)
     fltk.texte(n / 2, 80, titre, couleur=th["texte"], ancrage="center", taille=26)
-    for k, ligne in enumerate(lignes):
-        fltk.texte(n / 2, 150 + k * 32, ligne, couleur=th["texte"], ancrage="center", taille=14)
+    for k in range(len(lignes)):
+        fltk.texte(n / 2, 150 + k * 32, lignes[k], couleur=th["texte"], ancrage="center", taille=14)
     bouton = (n / 2 - 110, 400, n / 2 + 110, 450)
+    retour = (10, 10, 130, 45)
     dessiner_bouton_texte(bouton, texte_bouton, "green")
+    dessiner_bouton_texte(retour, "Retour", "darkgray")
     while True:
         ev = fltk.donne_ev()
         if fltk.type_ev(ev) == 'Quitte':
             fltk.ferme_fenetre()
-            return False
-        elif fltk.type_ev(ev) == 'ClicGauche' and clic_dans(fltk.abscisse(ev), fltk.ordonnee(ev), bouton):
-            fltk.ferme_fenetre()
-            return True
+            return None
+        elif fltk.type_ev(ev) == 'ClicGauche':
+            x = fltk.abscisse(ev)
+            y = fltk.ordonnee(ev)
+            if clic_dans(x, y, bouton):
+                fltk.ferme_fenetre()
+                return "ok"
+            if clic_dans(x, y, retour):
+                fltk.ferme_fenetre()
+                DEMANDE_RETOUR = True
+                return None
         fltk.mise_a_jour()
 
 # Les 3 boutons d'annonce (Chat, Souris, Vide), placés à droite de la grille
@@ -434,6 +452,7 @@ def dessiner_panneau(createur, equipe, joueur, vies, nb_vies, trouves, total, x0
         fltk.texte(x0, 344, "Clic droit : poser un jeton", couleur=th["discret"], ancrage="nw", taille=10, tag="panneau")
         fltk.texte(x0, 361, "vert = souris ?  gris = chat ?", couleur=th["discret"], ancrage="nw", taille=10, tag="panneau")
         fltk.texte(x0, 378, "blanc = vide ?", couleur=th["discret"], ancrage="nw", taille=10, tag="panneau")
+    dessiner_bouton_texte((x0, 397, x0 + 150, 423), "Retour", "darkgray", tag="panneau")
 
 # Dessine le jeton posé sur une carte (petit rond dans le coin), ou l'efface s'il n'y en a plus
 def dessiner_jeton(ligne, colonne, jetons, taille):
@@ -447,10 +466,11 @@ def dessiner_jeton(ligne, colonne, jetons, taille):
 # Phase de défi : l'équipe retourne les cartes en annonçant ce qu'elles cachent.
 # Renvoie (gagne, vies_restantes), ou None si on ferme la fenêtre.
 def jouer_defi(grille, cases, createur, equipe, theme, nb_vies):
+    global DEMANDE_RETOUR
     th = THEMES[theme]
     taille = 75
     x0 = cases * taille + 20
-    n = x0 + 3 * taille + 20
+    n = x0 + 420
     m = max(cases * taille, 400) + 60
     fltk.cree_fenetre(n, m)
     fltk.__canevas.root.title(f"Chats et souris – Défi de {createur}")
@@ -481,6 +501,10 @@ def jouer_defi(grille, cases, createur, equipe, theme, nb_vies):
             x = fltk.abscisse(ev)
             y = fltk.ordonnee(ev)
             boutons = zones_annonce(x0)
+            if clic_dans(x, y, (x0, 397, x0 + 150, 423)):
+                fltk.ferme_fenetre()
+                DEMANDE_RETOUR = True
+                return None
             if fin:
                 if clic_dans(x, y, boutons[0]):      # bouton Continuer
                     fltk.ferme_fenetre()
@@ -613,4 +637,6 @@ if __name__ == "__main__":
             break
         nb_couleurs, joueurs, theme, nb_vies = resultat
         if partie(nb_couleurs, joueurs, theme, nb_vies) is None:
-            break                       # une fenêtre a été fermée pendant la partie
+            if not DEMANDE_RETOUR:
+                break
+            DEMANDE_RETOUR = False                      # une fenêtre a été fermée pendant la partie
