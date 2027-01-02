@@ -251,7 +251,7 @@ def afficher_interface_accueil(n, m, nb_couleurs, nb_vies, joueurs, actif, theme
     return zones_champs, zones_suppr, zone_ajout
 
 def afficher_accueil(n, m, nb_couleurs=5, joueurs=None, theme="Clair", nb_vies=VIES_DEPART):
-    global MODE, SKIN,THEMES
+    global MODE, SKIN,THEMES, IMAGES
     if joueurs is None:
         joueurs = ["Alice", "Bob"]
     fltk.cree_fenetre(n, m)
@@ -273,10 +273,10 @@ def afficher_accueil(n, m, nb_couleurs=5, joueurs=None, theme="Clair", nb_vies=V
             for mode, rect in zip(MODES, BTN_MODES): #le zip sert à parcourir les deux listes en parallèle
                 if clic_dans(x, y, rect):
                     MODE = mode
-                    for nom_skin, rect in zip(SKINS,BTN_SKINS):
-                        if clic_dans(x, y, rect):
-                            SKIN = nom_skin
-                            IMAGES = SKINS[nom_skin]
+            for nom_skin, rect in zip(SKINS,BTN_SKINS):
+                if clic_dans(x, y, rect):
+                    SKIN = nom_skin
+                    IMAGES = SKINS[nom_skin]
             actif = None
             message = ""
             if clic_dans(x, y, BTN_MOINS):
