@@ -1,6 +1,11 @@
 import fltk
 import random
 IMAGES = ["assets/chat.png", "assets/souris.png", None]
+SKINS = {
+"Classique" : IMAGES,
+ "Coloré" :["assets/chat_gris.png", "assets/souris_orange.png", None],
+ "Réaliste" : ["assets/chat_realiste.png", "assets/souris_realiste.png", None]}
+SKIN = "Classique"
 LETTRES = ["C", "S", "V"]
 MODE = "images"        # "images" = mode normal, "lettres" = mode accessible (changeable à l'accueil)
 LARGEUR_BOUTON = 150   # taille du bouton valider
@@ -22,6 +27,7 @@ NOMS_THEMES = list(THEMES)
 
 
 #COORDONNEES DE L'ACCUEIL
+BTN_SKINS = [(20 + i * 100, 15, 110 + i * 100, 45) for i in range(len(SKINS))]
 BTN_MOINS = (450, 170, 480, 200)
 BTN_PLUS = (550, 170, 580, 200)
 BTN_VIES_MOINS = (450, 210, 480, 240)
@@ -176,7 +182,11 @@ def afficher_interface_accueil(n, m, nb_couleurs, nb_vies, joueurs, actif, theme
         epaisseur = 3 if mode == MODE else 1     # contour épais sur le mode actif
         fltk.rectangle(x1, y1, x2, y2, couleur=th["texte"], remplissage=th["champ"], epaisseur=epaisseur)
         fltk.texte((x1 + x2) / 2, (y1 + y2) / 2, nom_mode, couleur=th["champ_texte"], ancrage="center", taille=11)
-
+    for nom_skin, rect in zip(SKINS,BTN_SKINS):
+        x1, y1, x2, y2 = rect
+        epaisseur = 3 if nom_skin == SKIN else 1   # contour épais sur le skin actif
+        fltk.rectangle(x1, y1, x2, y2, couleur=th["texte"], remplissage=th["champ"], epaisseur=epaisseur)
+        fltk.texte((x1 + x2) / 2, (y1 + y2) / 2, nom_skin, couleur=th["champ_texte"], ancrage="center", taille=11)
     # --- section thèmes ---
     fltk.texte(125, 140, "Thème", couleur=th["texte"], ancrage="w", taille=14)
     for nom_theme, rect in zip(NOMS_THEMES, BTN_THEMES):
@@ -241,7 +251,7 @@ def afficher_interface_accueil(n, m, nb_couleurs, nb_vies, joueurs, actif, theme
     return zones_champs, zones_suppr, zone_ajout
 
 def afficher_accueil(n, m, nb_couleurs=5, joueurs=None, theme="Clair", nb_vies=VIES_DEPART):
-    global MODE
+    global MODE, SKIN,THEMES
     if joueurs is None:
         joueurs = ["Alice", "Bob"]
     fltk.cree_fenetre(n, m)
@@ -260,9 +270,13 @@ def afficher_accueil(n, m, nb_couleurs=5, joueurs=None, theme="Clair", nb_vies=V
             for nom_theme, rect in zip(NOMS_THEMES, BTN_THEMES):
                 if clic_dans(x, y, rect):
                     theme = nom_theme
-            for mode, rect in zip(MODES, BTN_MODES):
+            for mode, rect in zip(MODES, BTN_MODES): #le zip sert à parcourir les deux listes en parallèle
                 if clic_dans(x, y, rect):
                     MODE = mode
+                    for nom_skin, rect in zip(SKINS,BTN_SKINS):
+                        if clic_dans(x, y, rect):
+                            SKIN = nom_skin
+                            IMAGES = SKINS[nom_skin]
             actif = None
             message = ""
             if clic_dans(x, y, BTN_MOINS):
